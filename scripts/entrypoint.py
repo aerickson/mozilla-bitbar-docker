@@ -6,6 +6,46 @@
 
 import json
 import os
+import tempfile
+from pathlib import Path
+
+
+TASKCLUSTER_DIR = Path("/builds/taskcluster")
+
+
+def write_worker_config():
+    config = {
+        "rootURL": "https://firefox-ci-tc.services.mozilla.com",
+        "clientId": get_envvar("TASKCLUSTER_CLIENT_ID"),
+        "accessToken": get_envvar("TASKCLUSTER_ACCESS_TOKEN"),
+        "provisionerId": "proj-autophone",
+        "workerType": get_envvar("TC_WORKER_TYPE"),
+        "workerGroup": get_envvar("TC_WORKER_GROUP"),
+        "workerId": get_envvar("DEVICE_NAME"),
+        "workerLocation": json.dumps({"cloud": "standalone"}),
+        "ed25519SigningKeyLocation": get_envvar("ED25519_PRIVKEY"),
+        "idleTimeoutSecs": 5400,
+        "numberOfTasksToRun": 1,
+        "publicIP": "127.0.0.1",
+        "requiredDiskSpaceMegabytes": 6500,
+        "disableReboots": True,
+        "shutdownMachineOnIdle": False,
+        "shutdownMachineOnInternalError": False,
+        "livelogExecutable": "/usr/local/bin/livelog",
+        "taskclusterProxyExecutable": "/usr/local/bin/taskcluster-proxy",
+        "taskclusterProxyPort": 8099,
+        "wstAudience": "firefoxcitc",
+        "wstServerURL": "https://firefoxci-websocktunnel.services.mozilla.com/",
+    }
+
+    # NamedTemporaryFile creates the credential-bearing config with mode 0600.
+    with tempfile.NamedTemporaryFile(mode="w", dir=TASKCLUSTER_DIR, delete=False) as config_file:
+        try:
+            json.dump(config, config_file, indent=2)
+            config_file.close()
+            os.replace(config_file.name, TASKCLUSTER_DIR / "generic-worker.config")
+        finally:
+            Path(config_file.name).unlink(missing_ok=True)
 
 
 def dump_scriptvars():
@@ -56,6 +96,7 @@ def get_envvar(name):
     return ''
 
 def main():
+    write_worker_config()
     dump_scriptvars()
 
 if __name__ == "__main__":

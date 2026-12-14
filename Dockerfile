@@ -2,7 +2,7 @@
 FROM ubuntu:22.04@sha256:34fea4f31bf187bc915536831fd0afc9d214755bf700b5cdb1336c82516d154e
 
 # controls the version of taskcluster components installed below
-ARG TC_VERSION="36.0.0"
+ARG TC_VERSION="118.1.0"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -23,7 +23,6 @@ RUN apt-get update && \
     libgconf-2-4 \
     libgtk-3-0 \
     libopencv-dev \
-    libpython3-dev \
     libreadline-dev \
     libsqlite3-dev \
     libssl-dev \
@@ -35,9 +34,6 @@ RUN apt-get update && \
     libjaxb-api-java \
     libjaxb-java \
     python3 \
-    python3-pip \
-    python3-dev \
-    python3-venv \
     sudo \
     tzdata \
     unzip \
@@ -46,6 +42,14 @@ RUN apt-get update && \
     zip \
     zlib1g-dev \
     zstd
+
+# Install the worker's Python ahead of Ubuntu's system Python on PATH.
+RUN curl -fsSL --retry 3 \
+      https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.11.18%2B20261211-x86_64-unknown-linux-gnu-install_only.tar.gz \
+      -o /tmp/python.tar.gz && \
+    echo 'e038c7241118a5a659c95520bd342a455268e2b4e1c59c0e03ff2dca98177e45  /tmp/python.tar.gz' | sha256sum --check && \
+    tar -xzf /tmp/python.tar.gz --strip-components=1 -C /usr/local && \
+    rm /tmp/python.tar.gz
 
 RUN mkdir /builds && \
     useradd -d /builds/worker -s /bin/bash -m worker
@@ -81,10 +85,9 @@ ENV    HOME=/builds/worker \
 ADD https://nodejs.org/dist/v8.11.3/node-v8.11.3-linux-x64.tar.gz /builds/worker/Downloads
 ADD https://dl.google.com/android/android-sdk_r24.3.4-linux.tgz /builds/worker/Downloads
 ADD https://dl.google.com/android/repository/sdk-tools-linux-4333796.zip /builds/worker/Downloads
-ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/generic-worker-simple-linux-amd64 /usr/local/bin/generic-worker
+ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/generic-worker-insecure-linux-amd64 /usr/local/bin/generic-worker
 ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/livelog-linux-amd64 /usr/local/bin/livelog
 ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/taskcluster-proxy-linux-amd64 /usr/local/bin/taskcluster-proxy
-ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/start-worker-linux-amd64 /usr/local/bin/start-worker
 # robust checkout plugin: update sha1 to latest when building a new image
 ADD https://raw.githubusercontent.com/mozilla-firefox/firefox/15d9e775817fa39fa4f5c08946fa154182b91d05/testing/mozharness/external_tools/robustcheckout.py /usr/local/src/robustcheckout.py
 
@@ -92,10 +95,9 @@ ADD https://raw.githubusercontent.com/mozilla-firefox/firefox/15d9e775817fa39fa4
 # COPY downloads/node-v8.11.3-linux-x64.tar.gz /builds/worker/Downloads
 # COPY downloads/android-sdk_r24.3.4-linux.tgz /builds/worker/Downloads
 # COPY downloads/sdk-tools-linux-4333796.zip /builds/worker/Downloads
-# COPY downloads/generic-worker-simple-linux-amd64 /usr/local/bin/generic-worker
+# COPY downloads/generic-worker-insecure-linux-amd64 /usr/local/bin/generic-worker
 # COPY downloads/livelog-linux-amd64 /usr/local/bin/livelog
 # COPY downloads/taskcluster-proxy-linux-amd64 /usr/local/bin/taskcluster-proxy
-# COPY downloads/start-worker-linux-amd64 /usr/local/bin/start-worker
 # COPY downloads/__init__.py /usr/local/src/robustcheckout.py
 
 # copy stackdriver credentials over
@@ -167,7 +169,6 @@ RUN cd /tmp && \
     chmod +x /usr/local/bin/generic-worker && \
     chmod +x /usr/local/bin/livelog && \
     chmod +x /usr/local/bin/taskcluster-proxy && \
-    chmod +x /usr/local/bin/start-worker && \
     chmod +x /usr/local/bin/tooltool.py && \
     chmod +x /usr/local/bin/entrypoint.* && \
     chmod +x /builds/taskcluster/script.py && \
@@ -184,7 +185,7 @@ RUN cd /tmp && \
     pip3 install mozdevice && \
     pip3 install mercurial==7.2.6 && \
     # pips used by jobs
-    pip3 install zstandard==0.11.1 && \
+    pip3 install zstandard==0.22.0 && \
     # cleanup
     rm -rf /tmp/* && \
     rm -rf /var/lib/apt/lists/* && \

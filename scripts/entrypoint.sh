@@ -22,17 +22,16 @@ export GOOGLE_APPLICATION_CREDENTIALS="/etc/google/stackdriver_credentials.json"
 # see https://github.com/taskcluster/generic-worker/issues/151
 export USER=root
 
-# write a limited set of environment variables to file
+# Write the worker config and the allowlisted task environment.
 entrypoint.py
 
-cd $HOME
-generic-worker new-ed25519-keypair --file $ED25519_PRIVKEY
-chown worker $ED25519_PRIVKEY
-envsubst < $CONF_PATH/worker-runner-config.yml.template > $CONF_PATH/worker-runner-config.yml
+cd "$HOME"
+generic-worker new-ed25519-keypair --file "$ED25519_PRIVKEY"
+chown worker "$ED25519_PRIVKEY"
 
 mkdir -p /builds/worker/.android/
 # bitbar mounts this file into root's homedir, but with g-w adb
 # is looking for it worker's homedir
 ln -sf /root/.android/adbkey /builds/worker/.android/adbkey || true
 
-run_gw.py
+exec run_gw.py

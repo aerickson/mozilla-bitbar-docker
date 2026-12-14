@@ -20,7 +20,7 @@ try:
 except (NameError, ImportError):
     print("%s/WARNING: Could not import google.cloud.logging! Stackdriver is not functional." % script_name)
 
-# run g-w in a shell with an almost-empty environ
+# Run Generic Worker with an allowlisted environment.
 # - print to stdout & stderr
 # - log to papertrail
 
@@ -30,13 +30,14 @@ def log_to_pt(message, print_to_screen=False):
         print(message)
 
 scriptvars_json_file = '/builds/taskcluster/scriptvars.json'
-tc_worker_runner_config_file = "/builds/taskcluster/worker-runner-config.yml"
 hostname = socket.gethostname()
 
-cmd_str = "start-worker %s" % tc_worker_runner_config_file
-cmd_arr = cmd_str.split(" ")
-# testing mode
-# cmd_arr = sys.argv[1:]
+cmd_arr = [
+    "/usr/local/bin/generic-worker",
+    "run",
+    "--config",
+    "/builds/taskcluster/generic-worker.config",
+]
 
 # load json with env vars if it exists
 scriptvars_json = None
@@ -49,8 +50,6 @@ else:
 # continue until we run a non-superseded task
 while True:
     superseded = False
-    rc = None
-
     # see https://bugzilla.mozilla.org/show_bug.cgi?id=1375514
     # prevents g-w from never reaching termination condition when we do our supersede reruns and device issues occur
     # https://github.com/taskcluster/generic-worker/blob/d3dda694d0031e8f1cd085f06c3b0f810321dac2/main.go#L485
@@ -61,19 +60,19 @@ while True:
 
     print("%s/INFO: command to run is: '%s'" % (script_name, " ".join(cmd_arr)))
     # run command
-    proc = subprocess.Popen(cmd_arr,
-                            env=scriptvars_json,
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT,
-                            )
-
-    while rc == None:
-        line = proc.stdout.readline().decode('UTF-8')
-        stripped_line = line.rstrip()
-        log_to_pt(stripped_line)
-        if 'has been superseded' in stripped_line.lower():
-            superseded = True
-        rc = proc.poll()
+    with subprocess.Popen(
+        cmd_arr,
+        env=scriptvars_json,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    ) as proc:
+        for line in proc.stdout:
+            log_to_pt(line.rstrip())
+            if 'has been superseded' in line.lower():
+                superseded = True
+        rc = proc.wait()
     sys.stdout.flush()
     # exit if the rc is non-zero (even if superseded) or if we've processed a real job
     # otherwise consume another task.
