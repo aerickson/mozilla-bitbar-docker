@@ -9,12 +9,17 @@ This repo builds the `linux/amd64` worker image for Firefox CI tests on physical
 ## Where to debug
 
 - For image dependencies and Android SDK or ADB versions, start with [`Dockerfile`](Dockerfile).
-- For worker startup, trace [`scripts/entrypoint.sh`](scripts/entrypoint.sh) through [`taskcluster/worker-runner-config.yml.template`](taskcluster/worker-runner-config.yml.template) and [`scripts/run_gw.py`](scripts/run_gw.py).
+- For worker startup, trace [`scripts/entrypoint.sh`](scripts/entrypoint.sh) through [`scripts/entrypoint.py`](scripts/entrypoint.py) and [`scripts/run_gw.py`](scripts/run_gw.py).
 - For device connection, charging, and retry exit codes, start with [`taskcluster/script.py`](taskcluster/script.py).
 
 ## Local validation
 
-GitHub Actions builds the `linux/amd64` image and runs the InSpec checks in [`image_tests/`](image_tests/) with Cinc Auditor. Prepare the build inputs shown in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and use a dummy `stackdriver_credentials.json` for local tests. Use `CI=true INSPEC=cinc-auditor ./local_test.sh` to report failures via the exit status and write the JUnit report.
+GitHub Actions uses `./local_build.sh` to build the `linux/amd64` image and
+`./local_test.sh` to run the InSpec checks in [`image_tests/`](image_tests/)
+with Cinc Auditor. Prepare the dummy inputs in a test checkout as shown in
+[README.md](README.md). Use `CI=true INSPEC=cinc-auditor ./local_test.sh` to
+also write the JUnit report. On Apple Silicon, use `./local_smoke.sh` for the
+offline ARM64 runtime check.
 
 ## Bitbar rollout
 

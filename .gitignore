@@ -3,6 +3,7 @@ version
 licenses/
 build/
 downloads/
+/test-results/
 *.pyc
 stackdriver_credentials.json
 .vscode

@@ -7,7 +7,7 @@ Definition for Mozilla Docker images used at Bitbar
 This repository contains the definition for the Docker images used to
 run Android Hardware based testing at Bitbar.com.
 
-## Building a Bitbar docker image test zip file
+## Local validation
 
 ### Quick smoke test on Apple Silicon
 
@@ -17,63 +17,47 @@ Generic Worker startup offline with dummy credentials.
 Use the GitHub Actions image tests for the full `linux/amd64` Bitbar build
 and Android SDK checks.
 
-### Accept Android Licenses
+### Build and test the full Bitbar image
 
-The use of the Android SDK and tools requires that the licenses must
-be agreed to before they can be used. Your acceptance of the licenses
-is recorded in files located in the android-sdk-linux/licenses
-directory of your android sdk installation.
-
-Perform a local install of the Android SDK, SDK Tools, Platform Tools
-and Build tools matching the versions listed in the Dockerfile and
-accept the licenses.
-
-The license agreements are located in the android-sdk-linux/licenses
-directory where you installed the Android SDK. Copy these license
-files into the licenses directory. The license files will be built
-into the final Docker image.
-
-### Build new image test zip file
-
-1. Build and test the image.
-
-Install [Cinc Auditor](https://cinc.sh/docs/auditor/) to run the InSpec profiles.
-GitHub Actions builds the amd64 image with placeholder inputs and uploads the test report.
+Run the full build on a Linux amd64 Docker host or with working amd64
+emulation. In a test checkout, prepare the same dummy inputs GitHub Actions
+uses.
 
 ```bash
-# build the docker image
-docker build --platform=linux/amd64 -t devicepool .
-
-# run tests against an instance of the image
+mkdir -p licenses
+printf 'local-test\n' > version
+printf '{}\n' > stackdriver_credentials.json
+./local_build.sh
 INSPEC=cinc-auditor ./local_test.sh
 ```
 
-2. Create the zip file containing the test zip file to be used.
+Install [Cinc Auditor](https://cinc.sh/docs/auditor/) to run the InSpec profiles.
+Use `CI=true INSPEC=cinc-auditor ./local_test.sh` to also write the JUnit
+report to `test-results/results.xml`. Add `--keep` to retain the test
+container for inspection. Use `./local_build.sh --no-cache` to rebuild
+without Docker's layer cache.
 
-``` bash
+### Open a shell in an image
+
+`./local_run.sh` opens a shell in the `devicepool` image. Pass an image
+name or tag to inspect a different one, for example `./local_run.sh devicepool:prod`.
+
+## Package an image for Bitbar
+
+Accept the licenses in an Android SDK installation that matches the tools in
+the Dockerfile. Copy the recorded agreements from its `android-sdk-linux/licenses`
+directory into `licenses/` and place the Bitbar logging credentials in
+`stackdriver_credentials.json`. Then create the archives.
+
+```bash
 ./build.sh
 ```
 
-This will create the following files in the in the `build`
-sub-directory of the repository's directory:
-
-* version
-* mozilla-docker-CCYYMMDDTHHMMSS.zip
-* mozilla-docker-CCYYMMDDTHHMMSS-public.zip
-
-where CCYYMMDDTHHMMSS is the datetime at the time the command was
-executed.
-
-`version` contains the datetime the zip file was created.
-
-`mozilla-docker-CCYYMMDDTHHMMSS.zip` contains the contents of the
-repository required for the Bitbar mozilla-docker-build project to
-create the Docker image including the license files. This file must
-**not** be shared publicly.
-
-`mozilla-docker-CCYYMMDDTHHMMSS-public.zip` contains everything in the
-`mozilla-docker-CCYYMMDDTHHMMSS.zip` file **without** the license
-files. This file **can be** shared publicly.
+The script writes the build timestamp to `version` and creates
+`build/mozilla-docker-CCYYMMDDTHHMMSS.zip` and
+`build/mozilla-docker-CCYYMMDDTHHMMSS-public.zip`. **Treat both archives as
+private.** Both use the same inclusion list, which includes the license files
+and `stackdriver_credentials.json`.
 
 Execute the [mozilla-docker-build](https://mozilla.testdroid.com/#testing/projects/208991) mozilla bitbar project using the
 `mozilla-docker-CCYYMMDDTHHMMSS.zip` file as the test file with

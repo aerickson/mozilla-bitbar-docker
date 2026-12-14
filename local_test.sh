@@ -1,44 +1,40 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-set -e
-# set -x
-
-#
-# runs inspec tests
-#
-
-# source common vars
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd "$repo_dir"
 . ./vars.sh
 
-CONTAINER_NAME="devicepool-inspec-testing"
-# if container exists, stop and remove it
-# ignore errors if container doesn't exist
-if [ -n "$(docker ps -a -q -f name=$CONTAINER_NAME)" ]; then
-    docker stop $CONTAINER_NAME || true
-    docker rm $CONTAINER_NAME || true
+if (( $# > 1 )) || [[ $# == 1 && $1 != --keep ]]; then
+    echo "Usage: $0 [--keep]" >&2
+    exit 2
 fi
 
-set -x
-# The profile tests installed tools and files. Keep the container alive without
-# starting a Taskcluster worker.
-docker run \
-    --name "$CONTAINER_NAME" \
-    --platform="$LINUX_PLAT" \
-    -u root \
-    --entrypoint /bin/sleep \
-    -d "$DOCKER_IMAGE_NAME" infinity
-set +x
+# Keep the container available to InSpec without starting a Taskcluster worker.
+container_id=$(docker run --detach --platform "$LINUX_PLAT" --user root \
+    --entrypoint /bin/sleep "$DOCKER_IMAGE_NAME" infinity)
 
-if [ "${CI:-}" = true ]; then
+cleanup() {
+    local status=$?
+    if [[ "$keep" == --keep ]]; then
+        printf 'Test container kept: %s\n' "$container_id"
+    elif ! docker rm --force "$container_id" >/dev/null; then
+        echo "Could not remove test container: $container_id" >&2
+        if (( status == 0 )); then
+            status=1
+        fi
+    fi
+    exit "$status"
+}
+
+keep=${1:-}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+inspec_args=(exec image_tests -t "docker://$container_id")
+if [[ "${CI:-}" == true ]]; then
     mkdir -p test-results
-    set -x
-    "${INSPEC:-inspec}" exec image_tests -t "docker://$CONTAINER_NAME" --reporter cli junit2:test-results/results.xml
-else
-    set -x
-    # Leave the test container available for local inspection.
-    "${INSPEC:-inspec}" exec image_tests -t "docker://$CONTAINER_NAME" || true
+    inspec_args+=(--reporter cli junit2:test-results/results.xml)
 fi
-
-# # tear down
-# docker stop $CONTAINER_NAME
-# docker rm $CONTAINER_NAME
+"${INSPEC:-inspec}" "${inspec_args[@]}"

@@ -47,7 +47,7 @@ jobs:
             cinc-auditor.deb | sha256sum --check
           sudo dpkg --install cinc-auditor.deb
       - name: Build Linux amd64 image
-        run: docker build --platform=linux/amd64 --tag devicepool .
+        run: ./local_build.sh
       - name: Run image tests
         env:
           INSPEC: /opt/cinc-auditor/bin/cinc-auditor

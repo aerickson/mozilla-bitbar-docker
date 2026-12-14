@@ -1,40 +1,32 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-set -e
-# set +x
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+. "$repo_dir/vars.sh"
 
-# source common vars
-. ./vars.sh
+if (( $# > 1 )); then
+    echo "Usage: $0 [image]" >&2
+    exit 2
+fi
+image=${1:-$DOCKER_IMAGE_NAME}
 
-root_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-
-if [ -d "$root_dir/tests" ]; then
-  TESTDIR_MOUNTPOINT="-v $root_dir/tests:/tests"
+mounts=(-v "$repo_dir:/work")
+if [[ -d "$repo_dir/tests" ]]; then
+    mounts+=(-v "$repo_dir/tests:/tests")
+fi
+source_dir="$HOME/hg/mozilla-source"
+if [[ -d "$source_dir" ]]; then
+    mounts+=(-v "$source_dir:/source")
 fi
 
-SRCDIR_LOCATION="${HOME}/hg/mozilla-source"
-if [ -d "$SRCDIR_LOCATION" ]; then
-  SRCDIR_MOUNTPOINT="-v ${SRCDIR_LOCATION}:/source"
-fi
-
-# TODO: mount mozilla source in
-# -v $HOME/hg/mozilla-source:/source
-
-# echo the run command
-set -x
-
-# build the docker image
-docker run --rm -u root \
-  -v "$(pwd)":/work \
-  --platform="$LINUX_PLAT" \
-  -e DEVICE_NAME='aje-test' \
-  -e TC_WORKER_TYPE='gecko-t-ap-test-g5' \
-  -e TC_WORKER_GROUP='bitbar' \
-  -e TASKCLUSTER_CLIENT_ID='project/autophone/bitbar-x-test-g5' \
-  -e TASKCLUSTER_ACCESS_TOKEN='not_a_real_secret' \
-  -e gecko_t_ap_test_g5="NOT REAL // pragma: allowlist secret" \
-  -e TESTDROID_APIKEY="NOT REAL 2 // pragma: allowlist secret" \
-  -it --entrypoint '/bin/bash' \
-  ${TESTDIR_MOUNTPOINT:+} \
-  ${SRCDIR_MOUNTPOINT:+} \
-  "$DOCKER_IMAGE_NAME"
+exec docker run --rm -u root \
+    "${mounts[@]}" \
+    --platform "$LINUX_PLAT" \
+    -e DEVICE_NAME='aje-test' \
+    -e TC_WORKER_TYPE='gecko-t-ap-test-g5' \
+    -e TC_WORKER_GROUP='bitbar' \
+    -e TASKCLUSTER_CLIENT_ID='project/autophone/bitbar-x-test-g5' \
+    -e TASKCLUSTER_ACCESS_TOKEN='not_a_real_secret' \
+    -e gecko_t_ap_test_g5="NOT REAL // pragma: allowlist secret" \
+    -e TESTDROID_APIKEY="NOT REAL 2 // pragma: allowlist secret" \
+    -it --entrypoint /bin/bash "$image"
