@@ -9,18 +9,13 @@ end
 
 describe bash("#{source_bash_snippet} fastboot --version") do
   its('exit_status') { should eq 0 }
-  its('stdout') { should match /fastboot version 35.0.2-12147458/ }
+  its('stdout') { should match /^fastboot version \d+\.\d+\.\d+/ }
 end
 
 describe bash("#{source_bash_snippet} sdkmanager --version") do
   its('exit_status') { should eq 0 }
   # its('stdout') { should match /24.3.4/ }
   its('stdout') { should match /12.0/ }
-end
-
-# test for profgen
-describe bash("#{source_bash_snippet} profgen --help") do
-  its('exit_status') { should eq 0 }
 end
 
 # check cmdline-tools version

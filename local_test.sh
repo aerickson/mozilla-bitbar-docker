@@ -18,38 +18,25 @@ if [ -n "$(docker ps -a -q -f name=$CONTAINER_NAME)" ]; then
     docker rm $CONTAINER_NAME || true
 fi
 
-# if we're on CircleCI (CIRCLE_BRANCH is defined), do special stuff
-if [ -n "$CIRCLE_BRANCH" ]; then
-    PLATFORM_ARG=""
-else
-    PLATFORM_ARG="--platform=$LINUX_PLAT"
-fi
-
 set -x
+# The profile tests installed tools and files. Keep the container alive without
+# starting a Taskcluster worker.
 docker run \
-    --name $CONTAINER_NAME \
-    $PLATFORM_ARG \
+    --name "$CONTAINER_NAME" \
+    --platform="$LINUX_PLAT" \
     -u root \
-    -e DEVICE_NAME='aje-test' \
-    -e TC_WORKER_TYPE='gecko-t-ap-test-g5' \
-    -e TC_WORKER_GROUP='bitbar' \
-    -e TASKCLUSTER_CLIENT_ID='project/autophone/bitbar-x-test-g5' \
-    -e TASKCLUSTER_ACCESS_TOKEN='not_a_real_secret' \
-    -e gecko_t_ap_test_g5="SECRET_SECRET_SECRET_DO NOT LEAK 1" \
-    -e TESTDROID_APIKEY="SECRET_SECRET_SECRET_DO NOT LEAK 2" \
-    -d -t devicepool
+    --entrypoint /bin/sleep \
+    -d "$DOCKER_IMAGE_NAME" infinity
 set +x
 
-# if we're on CircleCI (CIRCLE_BRANCH is defined), do special stuff
-if [ -n "$CIRCLE_BRANCH" ]; then
+if [ "${CI:-}" = true ]; then
+    mkdir -p test-results
     set -x
-    # output to junit2 format for CircleCI
-    inspec exec image_tests -t docker://$CONTAINER_NAME --reporter cli junit2:test-results/results.xml
+    "${INSPEC:-inspec}" exec image_tests -t "docker://$CONTAINER_NAME" --reporter cli junit2:test-results/results.xml
 else
     set -x
-    # if we're running locally ignore the exit code so we can cleanup'
-    # TODO: figure out a more elegant way of handling this
-    inspec exec image_tests -t docker://$CONTAINER_NAME || true
+    # Leave the test container available for local inspection.
+    "${INSPEC:-inspec}" exec image_tests -t "docker://$CONTAINER_NAME" || true
 fi
 
 # # tear down

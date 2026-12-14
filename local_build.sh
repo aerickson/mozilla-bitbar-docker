@@ -53,16 +53,9 @@ if [ "$1" == "--no-cache" ]; then
   echo "setting --no-cache mode"
 fi
 
-# if we're on CircleCI (CIRCLE_BRANCH is defined), do special stuff
-if [ -n "$CIRCLE_BRANCH" ]; then
-    PLATFORM_ARG=""
-else
-    # clean up
-    docker-clean
-    # set platform arg
-    PLATFORM_ARG="--platform=$LINUX_PLAT"
-fi
+# clean up before the local build
+docker-clean
 
 # set -x
 # build the docker image
-docker build $HTTP_PROX_LINE $NO_CACHE $PLATFORM_ARG -t "$DOCKER_IMAGE_NAME" .
+docker build $HTTP_PROX_LINE $NO_CACHE --platform="$LINUX_PLAT" -t "$DOCKER_IMAGE_NAME" .

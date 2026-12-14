@@ -37,7 +37,7 @@ RUN apt-get update && \
     python3 \
     python3-pip \
     python3-dev \
-    software-properties-common \
+    python3-venv \
     sudo \
     tzdata \
     unzip \
@@ -46,12 +46,6 @@ RUN apt-get update && \
     zip \
     zlib1g-dev \
     zstd
-
-RUN add-apt-repository -y ppa:deadsnakes/ppa && \
-    apt install -y python3.9 python3.9-distutils python3.9-venv python3.9-dev && \
-    apt-get clean all -y && \
-    update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.9 2 && \
-    update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.10 1
 
 RUN mkdir /builds && \
     useradd -d /builds/worker -s /bin/bash -m worker
@@ -92,7 +86,7 @@ ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/
 ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/taskcluster-proxy-linux-amd64 /usr/local/bin/taskcluster-proxy
 ADD https://github.com/taskcluster/taskcluster/releases/download/v${TC_VERSION}/start-worker-linux-amd64 /usr/local/bin/start-worker
 # robust checkout plugin: update sha1 to latest when building a new image
-ADD https://hg.mozilla.org/mozilla-central/raw-file/260e22f03e984e0ced16b6c5ff63201cdef0a1f6/testing/mozharness/external_tools/robustcheckout.py /usr/local/src/robustcheckout.py
+ADD https://raw.githubusercontent.com/mozilla-firefox/firefox/15d9e775817fa39fa4f5c08946fa154182b91d05/testing/mozharness/external_tools/robustcheckout.py /usr/local/src/robustcheckout.py
 
 # for testing builds (these lines mirror above), copy above artifacts from the downloads dir
 # COPY downloads/node-v8.11.3-linux-x64.tar.gz /builds/worker/Downloads
@@ -188,8 +182,7 @@ RUN cd /tmp && \
     # pips used by scripts in this docker image
     pip3 install google-cloud-logging && \
     pip3 install mozdevice && \
-    # install latest mercurial for py2 and py3
-    pip3 install mercurial==5.9.3 && \
+    pip3 install mercurial==7.2.6 && \
     # pips used by jobs
     pip3 install zstandard==0.11.1 && \
     # cleanup

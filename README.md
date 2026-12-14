@@ -1,6 +1,6 @@
 # mozilla-bitbar-docker
 
-[![CircleCI Status](https://circleci.com/gh/mozilla-platform-ops/mozilla-bitbar-docker.svg?style=svg)](https://app.circleci.com/pipelines/github/mozilla-platform-ops/mozilla-bitbar-docker)
+[![CI](https://github.com/mozilla-platform-ops/mozilla-bitbar-docker/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/mozilla-platform-ops/mozilla-bitbar-docker/actions/workflows/ci.yml)
 
 Definition for Mozilla Docker images used at Bitbar
 
@@ -27,16 +27,17 @@ into the final Docker image.
 
 ### Build new image test zip file
 
-1. Install InSpec and run tests.
+1. Build and test the image.
 
-Install InSpec if not installed already (https://docs.chef.io/inspec/install/).
+Install [Cinc Auditor](https://cinc.sh/docs/auditor/) to run the InSpec profiles.
+GitHub Actions builds the amd64 image with placeholder inputs and uploads the test report.
 
 ```bash
 # build the docker image
-docker build -t devicepool .
+docker build --platform=linux/amd64 -t devicepool .
 
 # run tests against an instance of the image
-./run_inspec_tests.sh
+INSPEC=cinc-auditor ./local_test.sh
 ```
 
 2. Create the zip file containing the test zip file to be used.
