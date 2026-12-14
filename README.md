@@ -9,6 +9,14 @@ run Android Hardware based testing at Bitbar.com.
 
 ## Building a Bitbar docker image test zip file
 
+### Quick smoke test on Apple Silicon
+
+Run `./local_smoke.sh` from a Mac with Docker Desktop. It builds the main
+Dockerfile's `worker-runtime` stage for `linux/arm64` and checks Python and
+Generic Worker startup offline with dummy credentials.
+Use the GitHub Actions image tests for the full `linux/amd64` Bitbar build
+and Android SDK checks.
+
 ### Accept Android Licenses
 
 The use of the Android SDK and tools requires that the licenses must
